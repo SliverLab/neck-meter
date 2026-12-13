@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>颈部姿态 · 第 0 阶段验证</title>
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="head">
+        <p class="eyebrow">neck-meter · spike 0</p>
+        <h1>先验证一件事</h1>
+        <p class="sub">摄像头 → 关键点 → 颈角，10 分钟不崩、数字跟手。不做校准，不做提醒。</p>
+      </header>
+
+      <section class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="canvas"></canvas>
+        <div class="placeholder" id="placeholder">
+          <strong>摄像头未开启</strong>
+          <span>建议侧前方 45°，能同时看到耳朵和肩膀</span>
+        </div>
+      </section>
+
+      <section class="hud" aria-live="polite">
+        <div class="metric">
+          <span class="value" id="angle">--</span><span class="unit">°</span>
+          <label>耳–肩 / 竖直</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="sigma">--</span><span class="unit">°</span>
+          <label>静止抖动 σ</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="fps">--</span>
+          <label>FPS</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="infer">--</span><span class="unit">ms</span>
+          <label>推理</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="session">00:00</span>
+          <label>本次会话</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="total">00:00</span>
+          <label>前伸累计</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="longest">00:00</span>
+          <label>最长连续</label>
+        </div>
+        <div class="metric">
+          <span class="value" id="ratio">--</span><span class="unit">%</span>
+          <label>当前模式占比</label>
+        </div>
+      </section>
+
+      <p class="state" id="state" data-state="idle">等待开始</p>
+      <p class="history" id="history">历史：暂无记录</p>
+
+      <div class="zero-alert" id="zero-alert" hidden>
+        <div class="zero-alert-body">
+          <strong>零点可能采偏了</strong>
+          <p id="zero-alert-text"></p>
+        </div>
+        <button id="zero-alert-close" type="button">知道了</button>
+      </div>
+
+      <div class="controls">
+        <button id="start" class="primary">开启摄像头</button>
+        <button id="calibrate" disabled>校准参考位</button>
+        <button id="rezero" disabled>重定写字零点</button>
+        <div class="modes" id="modes">
+          <button id="mode-computer" class="active" type="button">电脑</button>
+          <button id="mode-writing" type="button">写字</button>
+        </div>
+        <button id="stop" disabled>停止</button>
+        <button id="discard" disabled>丢弃本次</button>
+        <button id="export" disabled>导出诊断 JSON</button>
+        <label class="camera-pick">摄像头
+          <select id="camera"><option value="">点击开启后加载</option></select>
+        </label>
+        <label class="mirror"><input type="checkbox" id="mirror" checked /> 镜像画面</label>
+        <label class="mirror"><input type="checkbox" id="sound" checked /> 提示音</label>
+      </div>
+
+      <section class="report" id="report">
+        <div class="report-head">
+          <div>
+            <p class="report-eyebrow">REPORT</p>
+            <h2>本次报告</h2>
+          </div>
+          <div class="report-actions">
+            <button id="delete-last" type="button">删除最近一次</button>
+            <button id="clear-history" type="button">清空历史</button>
+            <button id="print-report" type="button">打印 / 保存 PDF</button>
+          </div>
+        </div>
+
+        <div class="report-stats">
+          <div><span id="r-computer">--</span><label>电脑占比</label></div>
+          <div><span id="r-writing">--</span><label>写字占比</label></div>
+          <div><span id="r-measured">00:00</span><label>合计有效</label></div>
+          <div><span id="r-longest">00:00</span><label>最长连续</label></div>
+        </div>
+
+        <div class="report-modes" id="r-modes"></div>
+        <div class="report-today" id="r-today"></div>
+        <div class="report-trends">
+          <div class="trend">
+            <p class="trend-title">电脑 · 近 7 天</p>
+            <div class="report-chart" id="r-chart-computer"></div>
+          </div>
+          <div class="trend">
+            <p class="trend-title">写字 · 近 7 天</p>
+            <div class="report-chart" id="r-chart-writing"></div>
+          </div>
+        </div>
+        <p class="report-note">两张图各自独立缩放，不要横向比较高度 · 占比 = 超过个人零点 +0.12 的累计时间 ÷ 有效测量时间</p>
+      </section>
+
+      <section class="actions">
+        <p class="actions-title">
+          诊断动作：切换前点一下（或按键盘 1–9）<span id="diag-count">0 个采样</span>
+        </p>
+        <div class="action-buttons" id="action-buttons"></div>
+      </section>
+
+      <div class="calib" id="calib" hidden>
+        <div class="calib-box">
+          <p class="calib-name" id="calib-name">参考位</p>
+          <p class="calib-hint" id="calib-hint"></p>
+          <p class="calib-count" id="calib-count">20</p>
+          <button id="calib-cancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <details class="debug">
+        <summary>调试视图（关键点 / 角度 / 耗时）</summary>
+        <dl>
+          <div><dt>使用侧</dt><dd id="d-side">--</dd></div>
+          <div><dt>委托</dt><dd id="d-delegate">--</dd></div>
+          <div><dt>摄像头</dt><dd id="d-camera">--</dd></div>
+          <div><dt>耳点</dt><dd id="d-ear">--</dd></div>
+          <div><dt>肩点</dt><dd id="d-shoulder">--</dd></div>
+          <div><dt>原始角</dt><dd id="d-raw">--</dd></div>
+          <div><dt>平滑角</dt><dd id="d-smooth">--</dd></div>
+          <div><dt>CVA 参考</dt><dd id="d-cva">--</dd></div>
+          <div><dt>可视度</dt><dd id="d-vis">--</dd></div>
+          <div><dt>鼻–耳偏移 B</dt><dd id="d-b">--</dd></div>
+          <div><dt>头高/肩宽 C</dt><dd id="d-c">--</dd></div>
+          <div><dt>耳距/肩宽 D</dt><dd id="d-d">--</dd></div>
+          <div><dt>前移/肩宽</dt><dd id="d-fwd">--</dd></div>
+          <div><dt>躯干角</dt><dd id="d-trunk">--</dd></div>
+          <div><dt>颈–躯干（髋可见）</dt><dd id="d-neckrel">--</dd></div>
+          <div><dt>参考位</dt><dd id="d-ref">--</dd></div>
+          <div><dt>进入阈值</dt><dd id="d-enter">--</dd></div>
+          <div><dt>电脑零点</dt><dd id="d-habit">--</dd></div>
+          <div><dt>写字零点</dt><dd id="d-writingzero">--</dd></div>
+        </dl>
+        <p class="note">CVA 仅作调试参考，不作为诊断依据。</p>
+      </details>
+
+      <pre class="log" id="log"></pre>
+
+      <footer class="foot">
+        本页只做测量验证，不诊断、不纠正、不聊天。数据不出本机。
+      </footer>
+    </main>
+    <script type="module" src="./assets/app.js"></script>
+  </body>
+</html>

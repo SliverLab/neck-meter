@@ -1,0 +1,26 @@
+{
+  "name": "neck-meter",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && rollup -c && node scripts/copy-assets.mjs && node scripts/check-offline.mjs",
+    "serve": "node scripts/serve.mjs",
+    "dev": "npm run build && npm run serve",
+    "test": "node tests/angle.test.ts && node tests/smooth.test.ts && node tests/calibration.test.ts && node tests/posture.test.ts",
+    "download:model": "node scripts/download-model.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^0.10.35",
+    "@supabase/supabase-js": "^2.120.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-node-resolve": "^16.0.0",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "@types/node": "^26.6.11",
+    "rollup": "^4.30.0",
+    "tslib": "^2.8.0",
+    "typescript": "^5.7.0"
+  }
+}

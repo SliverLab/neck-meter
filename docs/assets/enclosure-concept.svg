@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#3C4247"/>
+    </marker>
+    <marker id="arrow2" markerWidth="10" markerHeight="10" refX="1" refY="3" orient="auto">
+      <path d="M9,0 L9,6 L0,3 z" fill="#3C4247"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#F4F1EA"/>
+
+  <text x="60" y="58" font-family="Consolas, monospace" font-size="14" letter-spacing="2" fill="#0E8F72">NECK-METER / FIXTURE 01</text>
+  <text x="60" y="104" font-family="Microsoft YaHei, sans-serif" font-size="34" font-weight="700" fill="#1D2427">桌面测量夹具 · 具体形态</text>
+  <text x="60" y="136" font-family="Microsoft YaHei, sans-serif" font-size="15" fill="#6B7478">夹桌边 · 铝型材立杆 · 45° 摄像头舱 · 磁吸手机坞</text>
+
+  <!-- ================= SIDE VIEW ================= -->
+  <g id="side-view">
+    <!-- desk -->
+    <rect x="80" y="740" width="840" height="18" fill="#D8D2C6"/>
+    <rect x="80" y="758" width="840" height="6" fill="#C4BDAF"/>
+    <!-- clamp -->
+    <path d="M232 660 h48 v28 h-20 v70 h20 v28 h-48 z" fill="#3C4247"/>
+    <rect x="212" y="648" width="74" height="18" rx="4" fill="#2E3336"/>
+    <rect x="212" y="782" width="74" height="12" rx="4" fill="#2E3336"/>
+    <circle cx="249" cy="694" r="9" fill="#B9B4AA"/>
+    <!-- base -->
+    <rect x="238" y="728" width="120" height="14" rx="4" fill="#3C4247"/>
+    <!-- mast -->
+    <rect x="286" y="300" width="34" height="428" fill="#B9B4AA" stroke="#8E887C" stroke-width="1.5"/>
+    <line x1="303" y1="306" x2="303" y2="722" stroke="#9A9488" stroke-width="1"/>
+    <!-- arm -->
+    <path d="M303 372 L646 462 L640 486 L303 400 Z" fill="#434A4F"/>
+    <circle cx="303" cy="386" r="14" fill="#2E3336"/>
+    <circle cx="303" cy="386" r="5" fill="#B9B4AA"/>
+    <circle cx="640" cy="474" r="12" fill="#2E3336"/>
+    <!-- camera pod -->
+    <g transform="translate(688 474)">
+      <rect x="-58" y="-44" width="116" height="88" rx="16" fill="#E8E4DC" stroke="#3C4247" stroke-width="2"/>
+      <rect x="-58" y="-44" width="26" height="88" rx="12" fill="#3C4247"/>
+      <ellipse cx="-44" cy="0" rx="16" ry="22" fill="#15191C"/>
+      <ellipse cx="-44" cy="0" rx="20" ry="26" fill="none" stroke="#0E8F72" stroke-width="3"/>
+      <circle cx="-44" cy="0" r="7" fill="#0E8F72" opacity="0.85"/>
+      <rect x="28" y="-30" width="12" height="20" rx="4" fill="#0E8F72"/>
+    </g>
+    <!-- phone dock -->
+    <g transform="translate(372 232) rotate(7)">
+      <rect x="0" y="0" width="128" height="212" rx="18" fill="#1B2226" stroke="#3C4247" stroke-width="2"/>
+      <rect x="8" y="8" width="112" height="196" rx="13" fill="#0E1518"/>
+      <text x="64" y="82" text-anchor="middle" font-family="Consolas, monospace" font-size="30" font-weight="700" fill="#3BE0B0">8.1%</text>
+      <text x="64" y="108" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="11" fill="#8FA5AD">当前模式占比</text>
+      <text x="64" y="146" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#E9F2F3">电脑 4.2%</text>
+      <text x="64" y="166" text-anchor="middle" font-family="Consolas, monospace" font-size="13" fill="#E9F2F3">写字 9.9%</text>
+      <circle cx="64" cy="192" r="5" fill="#3BE0B0"/>
+    </g>
+    <!-- dock arm -->
+    <path d="M320 330 L372 300" stroke="#3C4247" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="320" cy="330" r="9" fill="#2E3336"/>
+    <!-- cable -->
+    <path d="M640 512 C560 560 430 560 330 520" fill="none" stroke="#7A858A" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round"/>
+
+    <!-- dimensions -->
+    <line x1="850" y1="300" x2="850" y2="740" stroke="#3C4247" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow)"/>
+    <text x="862" y="526" font-family="Consolas, monospace" font-size="15" fill="#3C4247">30 cm</text>
+    <line x1="120" y1="700" x2="688" y2="700" stroke="#3C4247" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow)"/>
+    <text x="300" y="690" font-family="Consolas, monospace" font-size="15" fill="#3C4247">60–80 cm</text>
+    <line x1="212" y1="820" x2="286" y2="820" stroke="#3C4247" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow)"/>
+    <text x="220" y="846" font-family="Consolas, monospace" font-size="13" fill="#3C4247">桌厚 ≤ 5 cm</text>
+
+    <text x="470" y="626" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">摄像头舱：可俯仰、可锁紧</text>
+    <text x="470" y="648" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">夹具无屏幕，手机负责显示</text>
+  </g>
+
+  <!-- ================= CAMERA POD FRONT ================= -->
+  <g id="camera-front">
+    <rect x="1050" y="170" width="230" height="190" rx="34" fill="#E8E4DC" stroke="#3C4247" stroke-width="2"/>
+    <circle cx="1165" cy="265" r="58" fill="#3C4247"/>
+    <circle cx="1165" cy="265" r="44" fill="#15191C"/>
+    <circle cx="1165" cy="265" r="50" fill="none" stroke="#0E8F72" stroke-width="3"/>
+    <circle cx="1165" cy="265" r="18" fill="#0E8F72" opacity="0.8"/>
+    <rect x="1128" y="170" width="74" height="16" rx="7" fill="#3C4247"/>
+    <circle cx="1258" cy="196" r="6" fill="#0E8F72"/>
+    <text x="1050" y="390" font-family="Consolas, monospace" font-size="13" fill="#6B7478">45 × 45 × 30 mm</text>
+    <text x="1050" y="412" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">物理滑盖 · 状态灯 · 1/4 螺纹</text>
+    <text x="1050" y="434" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">镜头偏左放置，靠近耳侧</text>
+  </g>
+
+  <!-- ================= TOP VIEW 45° ================= -->
+  <g id="top-view">
+    <rect x="1050" y="486" width="480" height="300" rx="10" fill="#EDE8DE" stroke="#D3CCBE"/>
+    <text x="1070" y="516" font-family="Consolas, monospace" font-size="12" letter-spacing="1.5" fill="#6B7478">TOP VIEW / 45°</text>
+    <!-- person -->
+    <circle cx="1290" cy="720" r="34" fill="#3C4247"/>
+    <circle cx="1290" cy="720" r="9" fill="#F4F1EA"/>
+    <text x="1290" y="778" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">人</text>
+    <!-- camera -->
+    <rect x="1120" y="540" width="54" height="40" rx="8" fill="#3C4247"/>
+    <circle cx="1147" cy="560" r="9" fill="#0E8F72"/>
+    <text x="1147" y="528" text-anchor="middle" font-family="Consolas, monospace" font-size="12" fill="#6B7478">CAM</text>
+    <!-- sight line -->
+    <line x1="1155" y1="580" x2="1280" y2="700" stroke="#0E8F72" stroke-width="2" stroke-dasharray="6 6"/>
+    <!-- 45 arc -->
+    <path d="M1155 610 A55 55 0 0 0 1205 640" fill="none" stroke="#C97A1E" stroke-width="2"/>
+    <text x="1178" y="610" font-family="Consolas, monospace" font-size="15" fill="#C97A1E">45°</text>
+    <!-- desk -->
+    <rect x="1070" y="640" width="440" height="10" fill="#D3CCBE"/>
+    <text x="1070" y="670" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#8A8578">摄像头不放在正前方；从侧前方看耳与肩</text>
+  </g>
+
+  <!-- ================= MATERIALS ================= -->
+  <g id="materials">
+    <text x="1050" y="842" font-family="Consolas, monospace" font-size="12" letter-spacing="1.5" fill="#6B7478">MATERIAL / COLOR</text>
+    <rect x="1050" y="856" width="44" height="44" rx="7" fill="#E8E4DC" stroke="#CFC8BB"/>
+    <text x="1104" y="884" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#3C4247">暖灰</text>
+    <rect x="1170" y="856" width="44" height="44" rx="7" fill="#3C4247"/>
+    <text x="1224" y="884" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#3C4247">石墨</text>
+    <rect x="1290" y="856" width="44" height="44" rx="7" fill="#0E8F72"/>
+    <text x="1344" y="884" font-family="Microsoft YaHei, sans-serif" font-size="12" fill="#3C4247">青色点缀</text>
+  </g>
+
+  <text x="60" y="940" font-family="Microsoft YaHei, sans-serif" font-size="13" fill="#6B7478">核心不是造型，是让 45°、高度、距离每次都可重复。手机坞负责显示，夹具负责测量位置。</text>
+</svg>
