@@ -2,3 +2,10 @@ node_modules/
 dist/
 .npm-cache/
 *.log
+
+# 本地云配置，不要提交
+src/cloud/config.ts
+.env
+.env.*
+!.env.example
+
