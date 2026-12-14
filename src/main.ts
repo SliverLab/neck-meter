@@ -5,7 +5,7 @@ import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
 import { backupSessions, clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
-import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, pullSessions, pushSession, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
+import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, getPushSetting, pullSessions, pushSession, removePushToken, savePushToken, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -62,6 +62,13 @@ const authAccountName = $<HTMLElement>('#auth-account-name');
 const authSignOut = $<HTMLButtonElement>('#auth-signout');
 const authUpload = $<HTMLButtonElement>('#auth-upload');
 const authUploadHint = $<HTMLElement>('#auth-upload-hint');
+const pushStatus = $<HTMLElement>('#push-status');
+const pushToken = $<HTMLInputElement>('#push-token');
+const pushTime = $<HTMLInputElement>('#push-time');
+const pushToggle = $<HTMLButtonElement>('#push-toggle');
+const pushError = $<HTMLElement>('#push-error');
+const pushSave = $<HTMLButtonElement>('#push-save');
+const pushRemove = $<HTMLButtonElement>('#push-remove');
 const logEl = $<HTMLElement>('#log');
 
 const hud = {
@@ -535,6 +542,42 @@ function renderAuthView(): void {
   authUpload.hidden = !showUpload;
   authUploadHint.hidden = !showUpload;
   authUploadHint.textContent = showUpload ? `本机有 ${localCount} 条记录，可补传到云端。` : '';
+
+  if (loggedIn) {
+    pushToken.type = 'password';
+    pushToggle.textContent = '显示';
+    void refreshPushSetting();
+  } else {
+    pushStatus.textContent = '未绑定';
+    pushStatus.dataset.bound = 'false';
+    pushRemove.hidden = true;
+    pushError.textContent = '';
+    pushToken.value = '';
+    pushTime.value = '22:00';
+  }
+}
+
+async function refreshPushSetting(): Promise<void> {
+  try {
+    const setting = await getPushSetting();
+    if (setting?.token && setting.provider === 'serverchan') {
+      pushStatus.textContent = '已绑定';
+      pushStatus.dataset.bound = 'true';
+      pushRemove.hidden = false;
+      pushToken.value = setting.token;
+      pushTime.value = setting.pushTime;
+    } else {
+      pushStatus.textContent = '未绑定';
+      pushStatus.dataset.bound = 'false';
+      pushRemove.hidden = true;
+      pushToken.value = '';
+      pushTime.value = '22:00';
+    }
+  } catch (err) {
+    pushStatus.textContent = `读取失败：${err instanceof Error ? err.message : String(err)}`;
+    pushStatus.dataset.bound = 'false';
+    pushRemove.hidden = true;
+  }
 }
 
 function setAuthMode(mode: AuthMode): void {
@@ -1566,6 +1609,41 @@ authUpload.addEventListener('click', async () => {
   log(`本机历史上传：成功 ${ok} 条${fail > 0 ? `，失败 ${fail} 条` : ''}`);
   authUpload.disabled = false;
   renderAuthView();
+});
+
+pushToggle.addEventListener('click', () => {
+  const show = pushToken.type === 'password';
+  pushToken.type = show ? 'text' : 'password';
+  pushToggle.textContent = show ? '隐藏' : '显示';
+});
+
+pushSave.addEventListener('click', async () => {
+  pushError.textContent = '';
+  pushSave.disabled = true;
+  try {
+    await savePushToken(pushToken.value, pushTime.value || '22:00');
+    await refreshPushSetting();
+    log('Server酱 已绑定');
+  } catch (err) {
+    pushError.textContent = err instanceof Error ? err.message : String(err);
+  } finally {
+    pushSave.disabled = false;
+  }
+});
+
+pushRemove.addEventListener('click', async () => {
+  if (!window.confirm('解除 Server酱 绑定？之后不再收到每日推送。')) return;
+  pushError.textContent = '';
+  pushRemove.disabled = true;
+  try {
+    await removePushToken();
+    await refreshPushSetting();
+    log('Server酱 已解除绑定');
+  } catch (err) {
+    pushError.textContent = err instanceof Error ? err.message : String(err);
+  } finally {
+    pushRemove.disabled = false;
+  }
 });
 
 syncStatusEl.addEventListener('click', () => {

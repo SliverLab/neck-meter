@@ -221,6 +221,29 @@
               <p class="auth-hint">数据已同步到云端。换手机或电脑，用同一个用户名登录即可。</p>
               <button class="auth-upload" id="auth-upload" type="button">上传本机历史到云端</button>
               <p class="auth-hint" id="auth-upload-hint"></p>
+
+              <div class="push-box">
+                <p class="auth-eyebrow">DAILY PUSH / 微信</p>
+                <p class="auth-hint">绑定 Server酱 SendKey 后，每天按你选的时间推送今天的结果。绑定一次即可。</p>
+                <p class="push-status" id="push-status">未绑定</p>
+                <label class="auth-field">
+                  推送时间
+                  <input id="push-time" type="time" value="22:00" />
+                </label>
+                <label class="auth-field">
+                  Server酱 SendKey
+                  <div class="push-token-row">
+                    <input id="push-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴 Server酱 SendKey" />
+                    <button id="push-toggle" type="button" class="push-toggle">显示</button>
+                  </div>
+                </label>
+                <p class="auth-error" id="push-error"></p>
+                <div class="push-actions">
+                  <button class="auth-upload" id="push-save" type="button">保存并绑定</button>
+                  <button class="auth-upload" id="push-remove" type="button" hidden>解除绑定</button>
+                </div>
+              </div>
+
               <button class="primary auth-submit" id="auth-signout" type="button">退出登录</button>
               <p class="auth-hint">退出后本机历史会清空；云端账号数据保留，可随时再登录。</p>
             </div>

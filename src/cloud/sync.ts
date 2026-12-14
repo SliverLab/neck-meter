@@ -116,6 +116,64 @@ export async function signOutUser(): Promise<void> {
   currentUser = null;
 }
 
+export type PushSetting = {
+  provider: string;
+  token: string;
+  enabled: boolean;
+  pushTime: string;
+};
+
+export async function getPushSetting(): Promise<PushSetting | null> {
+  const sb = getClient();
+  if (!sb) return null;
+  const user = await ensureUser();
+  if (!user) return null;
+
+  const { data, error } = await sb
+    .from('push_settings')
+    .select('provider,token,enabled,push_time')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data
+    ? { provider: data.provider, token: data.token, enabled: data.enabled, pushTime: data.push_time ?? '22:00' }
+    : null;
+}
+
+export async function savePushToken(token: string, pushTime = '22:00'): Promise<void> {
+  const sb = getClient();
+  if (!sb) throw new Error('云端未配置');
+  const user = await ensureUser();
+  if (!user) throw new Error('请先登录账号');
+  const value = token.trim();
+  if (!value) throw new Error('token 不能为空');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(pushTime)) throw new Error('推送时间格式应为 HH:MM');
+
+  const { error } = await sb.from('push_settings').upsert(
+    {
+      user_id: user.id,
+      provider: 'serverchan',
+      token: value,
+      enabled: true,
+      push_time: pushTime,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'user_id' },
+  );
+  if (error) throw error;
+}
+
+export async function removePushToken(): Promise<void> {
+  const sb = getClient();
+  if (!sb) return;
+  const user = await ensureUser();
+  if (!user) return;
+
+  const { error } = await sb.from('push_settings').delete().eq('user_id', user.id);
+  if (error) throw error;
+}
+
 export async function pushSession(record: SessionRecord): Promise<void> {
   const sb = getClient();
   if (!sb) return;

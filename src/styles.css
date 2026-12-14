@@ -990,6 +990,57 @@ button.primary:disabled {
   opacity: 0.55;
 }
 
+.push-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.push-status {
+  margin: 8px 0;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.push-status[data-bound="true"] {
+  color: var(--accent);
+}
+
+.push-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.push-actions .auth-upload {
+  width: 100%;
+  margin-top: 0;
+}
+
+.push-token-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.push-token-row input {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+}
+
+.push-toggle {
+  flex: none;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .auth-hint {
   margin: 12px 0 0;
   font-size: 11px;
