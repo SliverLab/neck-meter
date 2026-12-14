@@ -140,7 +140,7 @@ export async function pushSession(record: SessionRecord): Promise<void> {
       writing_forward_s: Math.round(writing?.forwardSeconds ?? 0),
       writing_measured_s: Math.round(writing?.measuredSeconds ?? 0),
     },
-    { onConflict: 'id' },
+    { onConflict: 'user_id,id' },
   );
 
   if (error) throw error;
