@@ -5,7 +5,7 @@ import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
 import { backupSessions, clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
-import { cloudEnabled, cachedUser, displayName, pullSessions, pushSession, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
+import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, pullSessions, pushSession, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -1486,11 +1486,19 @@ rezeroBtn.addEventListener('click', () => {
   log('重定写字零点：保持正确写字姿势 15 秒');
 });
 
-discardBtn.addEventListener('click', () => {
+discardBtn.addEventListener('click', async () => {
   if (!running) return;
   if (!window.confirm('丢弃本次会话？不会写入历史，也不会出现在报告里。')) return;
   discardSession = true;
-  if (sessionId) deleteSession(sessionId);
+  const id = sessionId;
+  if (id) {
+    deleteSession(id);
+    try {
+      await deleteCloudSession(id);
+    } catch (err) {
+      log(`云端丢弃失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   sessionId = '';
   stop();
   discardSession = false;
@@ -1590,17 +1598,23 @@ printReportBtn.addEventListener('click', () => {
   window.print();
 });
 
-clearHistoryBtn.addEventListener('click', () => {
+clearHistoryBtn.addEventListener('click', async () => {
   if (running) {
     window.alert('请先停止当前会话，再清空历史。');
     return;
   }
-  if (!window.confirm('清空所有历史会话，并丢弃当前会话？此操作不可恢复。')) return;
+  if (!window.confirm('清空所有历史会话，并丢弃当前会话？云端账号数据也会删除，此操作不可恢复。')) return;
+  try {
+    await deleteAllCloudSessions();
+  } catch (err) {
+    window.alert(`云端清空失败：${err instanceof Error ? err.message : String(err)}`);
+    return;
+  }
   clearSessions();
   window.location.reload();
 });
 
-deleteLastBtn.addEventListener('click', () => {
+deleteLastBtn.addEventListener('click', async () => {
   if (running) {
     window.alert('请先停止当前会话，再删除历史。');
     return;
@@ -1620,8 +1634,14 @@ deleteLastBtn.addEventListener('click', () => {
   const pct =
     latest.measuredSeconds > 1 ? ((latest.forwardSeconds / latest.measuredSeconds) * 100).toFixed(1) : '--';
   if (!window.confirm(`删除最近一次会话？\n${when} · 有效 ${mins} 分钟 · 前伸 ${pct}%`)) return;
+
   deleteSession(latest.id);
   if (sessionId === latest.id) sessionId = '';
+  try {
+    await deleteCloudSession(latest.id);
+  } catch (err) {
+    log(`云端删除失败：${err instanceof Error ? err.message : String(err)}`);
+  }
   renderHistory();
   renderReport();
   log(`已删除最近一次会话：${when}`);

@@ -146,8 +146,25 @@ export async function pushSession(record: SessionRecord): Promise<void> {
   if (error) throw error;
 }
 
-export async function pullSessions(days = 7): Promise<SessionRecord[]> {
+export async function deleteCloudSession(id: string): Promise<void> {
   const sb = getClient();
+  if (!sb) return;
+  const user = await ensureUser();
+  if (!user) return;
+  const { error } = await sb.from('sessions').delete().eq('user_id', user.id).eq('id', id);
+  if (error) throw error;
+}
+
+export async function deleteAllCloudSessions(): Promise<void> {
+  const sb = getClient();
+  if (!sb) return;
+  const user = await ensureUser();
+  if (!user) return;
+  const { error } = await sb.from('sessions').delete().eq('user_id', user.id);
+  if (error) throw error;
+}
+
+export async function pullSessions(days = 7): Promise<SessionRecord[]> {  const sb = getClient();
   if (!sb) return [];
   const user = await ensureUser();
   if (!user) return [];
