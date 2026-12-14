@@ -294,6 +294,7 @@ h1 {
   letter-spacing: 0.04em;
   vertical-align: 3px;
   color: var(--dim);
+  cursor: pointer;
 }
 
 .sync-status[data-kind="syncing"] {
@@ -794,4 +795,243 @@ button.primary:disabled {
 
 @media (max-width: 760px) {
   .report-trends { grid-template-columns: 1fr; gap: 16px; }
+}
+
+/* ---------- account / auth ---------- */
+.head {
+  position: relative;
+}
+
+.account-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-name {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+#account-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow-y: auto;
+  background:
+    radial-gradient(900px 600px at 15% 20%, rgba(59, 224, 176, 0.08), transparent 60%),
+    var(--bg);
+}
+
+.auth-modal[hidden] {
+  display: none;
+}
+
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 64px;
+  align-items: center;
+  width: min(1060px, 100%);
+}
+
+.auth-intro h2 {
+  margin: 0 0 18px;
+  font-size: 44px;
+  line-height: 1.15;
+  font-weight: 650;
+}
+
+.auth-copy {
+  max-width: 440px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--dim);
+}
+
+.auth-small {
+  margin: 22px 0 0;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 11px;
+  color: var(--dim);
+  opacity: 0.75;
+}
+
+.auth-card {
+  position: relative;
+  width: min(380px, 100%);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+}
+
+.auth-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.auth-eyebrow {
+  margin: 0 0 6px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.auth-card h2 {
+  margin: 0 0 14px;
+  font-size: 26px;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.auth-tabs button {
+  padding: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.auth-tabs button.active {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.auth-field {
+  display: block;
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.auth-field input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #0a0f12;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.auth-field input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.auth-error {
+  min-height: 18px;
+  margin: 8px 0;
+  color: #ff8a8a;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-upload {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.auth-upload:disabled {
+  opacity: 0.55;
+}
+
+.auth-hint {
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dim);
+}
+
+@media (max-width: 760px) {
+  .account-bar {
+    position: static;
+    margin-top: 12px;
+  }
+
+  .auth-modal {
+    padding: 18px;
+  }
+
+  .auth-layout {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .auth-intro h2 {
+    font-size: 30px;
+  }
+
+  .auth-copy {
+    font-size: 13px;
+  }
+
+  .auth-small {
+    margin-top: 12px;
+  }
+
+  .auth-card {
+    padding: 20px;
+  }
+}
+
+@media print {
+  .account-bar,
+  .auth-modal {
+    display: none !important;
+  }
 }

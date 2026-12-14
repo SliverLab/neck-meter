@@ -12,6 +12,11 @@
         <p class="eyebrow">neck-meter · spike 0</p>
         <h1>先验证一件事</h1>
         <p class="sub">摄像头 → 关键点 → 颈角，10 分钟不崩、数字跟手。不做校准，不做提醒。</p>
+
+        <div class="account-bar">
+          <span class="account-name" id="account-name">游客</span>
+          <button id="account-btn" type="button">登录 / 注册</button>
+        </div>
       </header>
 
       <section class="stage" id="stage">
@@ -91,9 +96,11 @@
         <div class="report-head">
           <div>
             <p class="report-eyebrow">REPORT</p>
-            <h2>本次报告 <span class="sync-status" id="sync-status" data-kind="local">本地</span></h2>
+            <h2>本次报告 <span class="sync-status" id="sync-status" data-kind="local" role="button" tabindex="0" title="点击重新同步">本地</span></h2>
           </div>
           <div class="report-actions">
+            <button id="import-history" type="button">导入 JSON</button>
+            <input id="import-file" type="file" accept="application/json,.json" multiple hidden />
             <button id="delete-last" type="button">删除最近一次</button>
             <button id="clear-history" type="button">清空历史</button>
             <button id="print-report" type="button">打印 / 保存 PDF</button>
@@ -169,6 +176,57 @@
       <footer class="foot">
         本页只做测量验证，不诊断、不纠正、不聊天。数据不出本机。
       </footer>
+
+      <div class="auth-modal" id="auth-modal" hidden>
+        <div class="auth-layout">
+          <section class="auth-intro">
+            <p class="auth-eyebrow">NECK-METER / ACCOUNT</p>
+            <h2>你的数据，<br />跟着账号走。</h2>
+            <p class="auth-copy">
+              游客模式的数据只留在本机。注册后，换手机或电脑登录同一个用户名，历史还在。
+            </p>
+            <p class="auth-small">不需要邮箱 · 不上传视频 · 只同步聚合结果</p>
+          </section>
+
+          <section class="auth-card">
+            <button class="auth-close" id="auth-close" type="button">×</button>
+
+            <div id="auth-form">
+              <p class="auth-eyebrow">ACCOUNT / 本地优先</p>
+              <h2 id="auth-title">登录</h2>
+
+              <div class="auth-tabs">
+                <button id="auth-tab-login" class="active" type="button">登录</button>
+                <button id="auth-tab-register" type="button">注册</button>
+              </div>
+
+              <label class="auth-field">
+                用户名
+                <input id="auth-username" autocomplete="username" />
+              </label>
+              <label class="auth-field">
+                密码
+                <input id="auth-password" type="password" autocomplete="current-password" />
+              </label>
+
+              <p class="auth-error" id="auth-error"></p>
+
+              <button class="primary auth-submit" id="auth-submit" type="button">登录</button>
+              <p class="auth-hint">不需要邮箱。用户名 3–20 位字母/数字/下划线。游客注册后历史保留。</p>
+            </div>
+
+            <div id="auth-account" hidden>
+              <p class="auth-eyebrow">ACCOUNT / 已登录</p>
+              <h2 id="auth-account-name">账号</h2>
+              <p class="auth-hint">数据已同步到云端。换手机或电脑，用同一个用户名登录即可。</p>
+              <button class="auth-upload" id="auth-upload" type="button">上传本机历史到云端</button>
+              <p class="auth-hint" id="auth-upload-hint"></p>
+              <button class="primary auth-submit" id="auth-signout" type="button">退出登录</button>
+              <p class="auth-hint">退出后本机历史会清空；云端账号数据保留，可随时再登录。</p>
+            </div>
+          </section>
+        </div>
+      </div>
     </main>
     <script type="module" src="./assets/app.js"></script>
   </body>

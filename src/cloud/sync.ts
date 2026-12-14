@@ -35,6 +35,86 @@ export async function ensureUser(): Promise<User | null> {
   currentUser = data.user;
   return currentUser;
 }
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+
+function syntheticEmail(username: string): string {
+  return `${username.trim().toLowerCase()}@neck-meter.local`;
+}
+
+function assertUsername(username: string): string {
+  const value = username.trim().toLowerCase();
+  if (!USERNAME_RE.test(value)) {
+    throw new Error('用户名需为 3–20 位小写字母、数字或下划线');
+  }
+  return value;
+}
+
+export function displayName(user: User | null): string {
+  if (!user) return '游客';
+  if ((user as User & { is_anonymous?: boolean }).is_anonymous) return '游客';
+  return (user.user_metadata?.username as string | undefined) ?? user.email?.split('@')[0] ?? '账号';
+}
+
+export function cachedUser(): User | null {
+  return currentUser;
+}
+
+export async function signInWithUsername(username: string, password: string): Promise<User> {
+  const sb = getClient();
+  if (!sb) throw new Error('云端未配置');
+  const email = syntheticEmail(assertUsername(username));
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+  if (!data.user) throw new Error('登录失败：没有返回用户');
+  currentUser = data.user;
+  return currentUser;
+}
+
+export async function signUpWithUsername(username: string, password: string): Promise<User> {
+  const sb = getClient();
+  if (!sb) throw new Error('云端未配置');
+  const name = assertUsername(username);
+  if (password.length < 6) throw new Error('密码至少 6 位');
+  const email = syntheticEmail(name);
+
+  const existing = await ensureUser();
+  const anonymous = Boolean((existing as (User & { is_anonymous?: boolean }) | null)?.is_anonymous);
+
+  if (anonymous) {
+    const { data, error } = await sb.auth.updateUser({
+      email,
+      password,
+      data: { username: name },
+    });
+    if (error) throw new Error(error.message);
+    if (!data.user) throw new Error('升级失败：没有返回用户');
+    currentUser = data.user;
+    return currentUser;
+  }
+
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: { data: { username: name } },
+  });
+  if (error) throw new Error(error.message);
+  if (!data.user) throw new Error('注册失败：没有返回用户');
+  if (data.user.identities && data.user.identities.length === 0) {
+    throw new Error('用户名已被占用');
+  }
+  if (!data.session) {
+    throw new Error('注册成功但未登录：请在 Supabase 关闭 Confirm email');
+  }
+  currentUser = data.user;
+  return currentUser;
+}
+
+export async function signOutUser(): Promise<void> {
+  const sb = getClient();
+  if (!sb) return;
+  await sb.auth.signOut();
+  currentUser = null;
+}
 
 export async function pushSession(record: SessionRecord): Promise<void> {
   const sb = getClient();

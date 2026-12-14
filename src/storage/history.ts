@@ -46,6 +46,23 @@ export function saveSessions(records: SessionRecord[]): void {
   localStorage.setItem(KEY, JSON.stringify(records.slice(-200)));
 }
 
+export function backupSessions(userId: string): void {
+  const all = loadSessions();
+  if (all.length === 0) return;
+  localStorage.setItem(`neck.sessions.backup.${userId}`, JSON.stringify(all));
+}
+
+export function restoreSessions(userId: string): SessionRecord[] {
+  try {
+    const raw = localStorage.getItem(`neck.sessions.backup.${userId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SessionRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** 本地和云端按 id 合并；同 id 保留 endedAt 更晚的那条 */
 export function mergeSessions(local: SessionRecord[], remote: SessionRecord[]): SessionRecord[] {
   const byId = new Map(local.map((r) => [r.id, r]));

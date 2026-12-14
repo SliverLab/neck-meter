@@ -4,8 +4,8 @@ import { DEFAULT_POSTURE, PostureTracker, type PostureSnapshot } from './core/po
 import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
-import { clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
-import { cloudEnabled, pullSessions, pushSession } from './cloud/sync';
+import { backupSessions, clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
+import { cloudEnabled, cachedUser, displayName, pullSessions, pushSession, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -32,6 +32,8 @@ const zeroAlertClose = $<HTMLButtonElement>('#zero-alert-close');
 const printReportBtn = $<HTMLButtonElement>('#print-report');
 const clearHistoryBtn = $<HTMLButtonElement>('#clear-history');
 const deleteLastBtn = $<HTMLButtonElement>('#delete-last');
+const importHistoryBtn = $<HTMLButtonElement>('#import-history');
+const importFileInput = $<HTMLInputElement>('#import-file');
 const reportEls = {
   computer: $<HTMLElement>('#r-computer'),
   writing: $<HTMLElement>('#r-writing'),
@@ -43,6 +45,23 @@ const reportEls = {
   chartWriting: $<HTMLElement>('#r-chart-writing'),
 };
 const syncStatusEl = $<HTMLElement>('#sync-status');
+const accountNameEl = $<HTMLElement>('#account-name');
+const accountBtn = $<HTMLButtonElement>('#account-btn');
+const authModal = $<HTMLElement>('#auth-modal');
+const authCloseBtn = $<HTMLButtonElement>('#auth-close');
+const authTitle = $<HTMLElement>('#auth-title');
+const authTabLogin = $<HTMLButtonElement>('#auth-tab-login');
+const authTabRegister = $<HTMLButtonElement>('#auth-tab-register');
+const authUsername = $<HTMLInputElement>('#auth-username');
+const authPassword = $<HTMLInputElement>('#auth-password');
+const authError = $<HTMLElement>('#auth-error');
+const authSubmit = $<HTMLButtonElement>('#auth-submit');
+const authForm = $<HTMLElement>('#auth-form');
+const authAccount = $<HTMLElement>('#auth-account');
+const authAccountName = $<HTMLElement>('#auth-account-name');
+const authSignOut = $<HTMLButtonElement>('#auth-signout');
+const authUpload = $<HTMLButtonElement>('#auth-upload');
+const authUploadHint = $<HTMLElement>('#auth-upload-hint');
 const logEl = $<HTMLElement>('#log');
 
 const hud = {
@@ -299,6 +318,71 @@ function countableSessions(records: SessionRecord[]): SessionRecord[] {
   return out;
 }
 
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function recordFromExport(data: any): SessionRecord | null {
+  if (!data || data.app !== 'neck-meter' || !data.modes) return null;
+  const ended = data.exportedAt ? new Date(data.exportedAt) : new Date();
+  if (Number.isNaN(ended.getTime())) return null;
+  const started = new Date(ended.getTime() - (Number(data.durationSec) || 0) * 1000);
+
+  const summary = (value: any) =>
+    value
+      ? {
+          forwardSeconds: Number(value.forwardSeconds) || 0,
+          measuredSeconds: Number(value.measuredSeconds) || 0,
+          longestSeconds: Number(value.longestSeconds) || 0,
+        }
+      : null;
+
+  const computer = summary(data.modes.computer);
+  const writing = summary(data.modes.writing);
+  if (!computer && !writing) return null;
+
+  return {
+    id: ended.toISOString(),
+    date: localDateKey(started),
+    startedAt: started.toISOString(),
+    endedAt: ended.toISOString(),
+    rulesetVersion: typeof data.rulesetVersion === 'string' ? data.rulesetVersion : 'imported',
+    computerZero: typeof data.computerZero === 'number' ? data.computerZero : null,
+    writingZero: typeof data.writingZero === 'number' ? data.writingZero : null,
+    modes: { computer, writing },
+    forwardSeconds: (computer?.forwardSeconds ?? 0) + (writing?.forwardSeconds ?? 0),
+    measuredSeconds: (computer?.measuredSeconds ?? 0) + (writing?.measuredSeconds ?? 0),
+  };
+}
+
+async function importExportFiles(files: FileList | null): Promise<void> {
+  if (!files || files.length === 0) return;
+  const imported: SessionRecord[] = [];
+
+  for (const file of Array.from(files)) {
+    try {
+      const data = JSON.parse(await file.text());
+      const record = recordFromExport(data);
+      if (record) imported.push(record);
+      else log(`跳过 ${file.name}：不是有效导出`);
+    } catch (err) {
+      log(`导入 ${file.name} 失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  if (imported.length === 0) {
+    log('没有可导入的会话');
+    return;
+  }
+
+  const merged = mergeSessions(loadSessions(), imported);
+  saveSessions(merged);
+  renderHistory();
+  renderReport();
+  log(`已导入 ${imported.length} 条会话，合并后 ${merged.length} 条`);
+}
+
+
 function renderHistory(): void {
   const records = countableSessions(loadSessions());
   const days = dailyTotals(records, 7);
@@ -424,6 +508,96 @@ function renderReport(): void {
 function setSyncStatus(label: string, kind: 'local' | 'syncing' | 'synced' | 'error'): void {
   syncStatusEl.textContent = label;
   syncStatusEl.dataset.kind = kind;
+}
+
+type AuthMode = 'login' | 'register';
+let authMode: AuthMode = 'login';
+
+function isGuest(user: ReturnType<typeof cachedUser>): boolean {
+  return !user || Boolean((user as { is_anonymous?: boolean }).is_anonymous);
+}
+
+function renderAccount(): void {
+  const user = cachedUser();
+  accountNameEl.textContent = displayName(user);
+  accountBtn.textContent = isGuest(user) ? '登录 / 注册' : '账号';
+}
+
+function renderAuthView(): void {
+  const user = cachedUser();
+  const loggedIn = !isGuest(user);
+  authForm.hidden = loggedIn;
+  authAccount.hidden = !loggedIn;
+  authAccountName.textContent = displayName(user);
+
+  const localCount = loadSessions().length;
+  const showUpload = loggedIn && localCount > 0;
+  authUpload.hidden = !showUpload;
+  authUploadHint.hidden = !showUpload;
+  authUploadHint.textContent = showUpload ? `本机有 ${localCount} 条记录，可补传到云端。` : '';
+}
+
+function setAuthMode(mode: AuthMode): void {
+  authMode = mode;
+  authTabLogin.classList.toggle('active', mode === 'login');
+  authTabRegister.classList.toggle('active', mode === 'register');
+  authTitle.textContent = mode === 'login' ? '登录' : '注册';
+  authSubmit.textContent = mode === 'login' ? '登录' : '注册';
+  authError.textContent = '';
+}
+
+function openAuth(mode: AuthMode): void {
+  setAuthMode(mode);
+  authModal.hidden = false;
+  document.body.classList.add('auth-open');
+  renderAuthView();
+  if (location.hash !== '#login') history.replaceState(null, '', '#login');
+  authPassword.value = '';
+  const user = cachedUser();
+  authUsername.value = user && !isGuest(user) ? displayName(user) : '';
+  window.setTimeout(() => {
+    if (authForm.hidden) authSignOut.focus();
+    else authUsername.focus();
+  }, 0);
+}
+
+function closeAuth(): void {
+  authModal.hidden = true;
+  document.body.classList.remove('auth-open');
+  if (location.hash === '#login') history.replaceState(null, '', location.pathname + location.search);
+}
+
+function friendlyAuthError(message: string): string {
+  if (/invalid login credentials/i.test(message)) return '用户名或密码不正确';
+  if (/already registered|already been registered/i.test(message)) return '用户名已被占用';
+  if (/email not confirmed/i.test(message)) return '请先在 Supabase 关闭 Confirm email';
+  return message;
+}
+
+async function submitAuth(): Promise<void> {
+  if (authSubmit.disabled) return;
+  authError.textContent = '';
+  authSubmit.disabled = true;
+  try {
+    const user =
+      authMode === 'login'
+        ? await signInWithUsername(authUsername.value, authPassword.value)
+        : await signUpWithUsername(authUsername.value, authPassword.value);
+
+    const backup = restoreSessions(user.id);
+    if (backup.length > 0) {
+      saveSessions(mergeSessions(loadSessions(), backup));
+    }
+
+    closeAuth();
+    renderAccount();
+    await syncFromCloud();
+    log(`${authMode === 'login' ? '已登录' : '已注册'}：${displayName(user)}`);
+  } catch (err) {
+    authError.textContent = friendlyAuthError(err instanceof Error ? err.message : String(err));
+  } finally {
+    authSubmit.disabled = false;
+  }
 }
 
 async function syncFromCloud(): Promise<void> {
@@ -1336,6 +1510,82 @@ zeroAlertClose.addEventListener('click', () => {
 modeComputerBtn.addEventListener('click', () => setMode('computer'));
 modeWritingBtn.addEventListener('click', () => setMode('writing'));
 
+accountBtn.addEventListener('click', () => openAuth('login'));
+authCloseBtn.addEventListener('click', closeAuth);
+authTabLogin.addEventListener('click', () => setAuthMode('login'));
+authTabRegister.addEventListener('click', () => setAuthMode('register'));
+authSubmit.addEventListener('click', () => void submitAuth());
+authSignOut.addEventListener('click', async () => {
+  if (!window.confirm('退出登录？本机历史会清空，云端账号数据保留。')) return;
+  authSignOut.disabled = true;
+  try {
+    const user = cachedUser();
+    if (user) backupSessions(user.id);
+    await signOutUser();
+    clearSessions();
+    closeAuth();
+    window.location.reload();
+  } catch (err) {
+    authSignOut.disabled = false;
+    window.alert(`退出失败：${err instanceof Error ? err.message : String(err)}`);
+  }
+});
+
+authUpload.addEventListener('click', async () => {
+  if (!cloudEnabled()) {
+    log('云端未配置，无法上传');
+    return;
+  }
+  const records = loadSessions();
+  if (records.length === 0) {
+    log('本机没有历史可上传');
+    return;
+  }
+
+  authUpload.disabled = true;
+  setSyncStatus('同步中', 'syncing');
+  let ok = 0;
+  let fail = 0;
+  for (const record of records) {
+    try {
+      await pushSession(record);
+      ok += 1;
+    } catch {
+      fail += 1;
+    }
+  }
+  setSyncStatus(fail > 0 ? '离线' : '已同步', fail > 0 ? 'error' : 'synced');
+  log(`本机历史上传：成功 ${ok} 条${fail > 0 ? `，失败 ${fail} 条` : ''}`);
+  authUpload.disabled = false;
+  renderAuthView();
+});
+
+syncStatusEl.addEventListener('click', () => {
+  void syncFromCloud();
+});
+syncStatusEl.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    void syncFromCloud();
+  }
+});
+authModal.addEventListener('click', (event) => {
+  if (event.target === authModal) closeAuth();
+});
+authPassword.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') void submitAuth();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !authModal.hidden) closeAuth();
+});
+
+importHistoryBtn.addEventListener('click', () => importFileInput.click());
+importFileInput.addEventListener('change', () => {
+  void importExportFiles(importFileInput.files).finally(() => {
+    importFileInput.value = '';
+  });
+});
+
 printReportBtn.addEventListener('click', () => {
   window.print();
 });
@@ -1458,7 +1708,9 @@ stage.classList.toggle('mirrored', mirrorBox.checked);
 setState('等待开始', 'idle');
 renderHistory();
 renderReport();
-void syncFromCloud();
+renderAccount();
+void syncFromCloud().finally(renderAccount);
+if (location.hash === '#login') openAuth('login');
 
 
 for (const [index, action] of ACTIONS.entries()) {
