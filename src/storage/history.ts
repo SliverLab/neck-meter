@@ -42,6 +42,22 @@ export function saveSession(record: SessionRecord): void {
   localStorage.setItem(KEY, JSON.stringify(all.slice(-200)));
 }
 
+export function saveSessions(records: SessionRecord[]): void {
+  localStorage.setItem(KEY, JSON.stringify(records.slice(-200)));
+}
+
+/** 本地和云端按 id 合并；同 id 保留 endedAt 更晚的那条 */
+export function mergeSessions(local: SessionRecord[], remote: SessionRecord[]): SessionRecord[] {
+  const byId = new Map(local.map((r) => [r.id, r]));
+  for (const record of remote) {
+    const prev = byId.get(record.id);
+    if (!prev || (record.endedAt || '') > (prev.endedAt || '')) {
+      byId.set(record.id, record);
+    }
+  }
+  return [...byId.values()].sort((a, b) => (a.startedAt || '').localeCompare(b.startedAt || ''));
+}
+
 export function clearSessions(): void {
   localStorage.removeItem(KEY);
 }

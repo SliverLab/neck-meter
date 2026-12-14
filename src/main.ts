@@ -4,7 +4,8 @@ import { DEFAULT_POSTURE, PostureTracker, type PostureSnapshot } from './core/po
 import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
-import { clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, modeIsValid, saveSession, todayKey, type SessionRecord } from './storage/history';
+import { clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
+import { cloudEnabled, pullSessions, pushSession } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -41,6 +42,7 @@ const reportEls = {
   chartComputer: $<HTMLElement>('#r-chart-computer'),
   chartWriting: $<HTMLElement>('#r-chart-writing'),
 };
+const syncStatusEl = $<HTMLElement>('#sync-status');
 const logEl = $<HTMLElement>('#log');
 
 const hud = {
@@ -418,6 +420,37 @@ function renderReport(): void {
 
   renderTrend(reportEls.chartComputer, (a) => (a.cM > 1 ? (a.cF / a.cM) * 100 : null), 'c');
   renderTrend(reportEls.chartWriting, (a) => (a.wM > 1 ? (a.wF / a.wM) * 100 : null), 'w');
+}
+function setSyncStatus(label: string, kind: 'local' | 'syncing' | 'synced' | 'error'): void {
+  syncStatusEl.textContent = label;
+  syncStatusEl.dataset.kind = kind;
+}
+
+async function syncFromCloud(): Promise<void> {
+  if (!cloudEnabled()) {
+    setSyncStatus('本地', 'local');
+    log('云端未配置，使用本地模式');
+    return;
+  }
+  try {
+    setSyncStatus('同步中', 'syncing');
+    log('云端同步中…');
+    const remote = await pullSessions(7);
+    if (remote.length === 0) {
+      setSyncStatus('已同步', 'synced');
+      log('云端暂无历史记录');
+      return;
+    }
+    const merged = mergeSessions(loadSessions(), remote);
+    saveSessions(merged);
+    renderHistory();
+    renderReport();
+    setSyncStatus('已同步', 'synced');
+    log(`云端同步：远端 ${remote.length} 条，合并后 ${merged.length} 条`);
+  } catch (err) {
+    setSyncStatus('离线', 'error');
+    log(`云端拉取失败：${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 function showZeroAlert(message: string): void {
@@ -926,6 +959,18 @@ function stop(): void {
   log(modeLog('电脑', trackers.computer));
   log(modeLog('写字', trackers.writing));
   persistSession();
+  if (sessionId) {
+    setSyncStatus('同步中', 'syncing');
+    void pushSession(currentRecord())
+      .then(() => {
+        setSyncStatus('已同步', 'synced');
+        log('云端已保存本次会话');
+      })
+      .catch((err) => {
+        setSyncStatus('离线', 'error');
+        log(`云端保存失败：${err.message}`);
+      });
+  }
   setState('已暂停 · 点「继续」接着测', 'idle');
   log('已暂停，数据保留');
 }
@@ -1413,6 +1458,8 @@ stage.classList.toggle('mirrored', mirrorBox.checked);
 setState('等待开始', 'idle');
 renderHistory();
 renderReport();
+void syncFromCloud();
+
 
 for (const [index, action] of ACTIONS.entries()) {
   const btn = document.createElement('button');

@@ -282,6 +282,35 @@ h1 {
   font-weight: 650;
 }
 
+.sync-status {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  vertical-align: 3px;
+  color: var(--dim);
+}
+
+.sync-status[data-kind="syncing"] {
+  color: var(--warn);
+  border-color: rgba(255, 180, 84, 0.45);
+}
+
+.sync-status[data-kind="synced"] {
+  color: var(--accent);
+  border-color: rgba(59, 224, 176, 0.45);
+}
+
+.sync-status[data-kind="error"] {
+  color: #ff8a8a;
+  border-color: rgba(255, 107, 107, 0.45);
+}
+
 .report-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

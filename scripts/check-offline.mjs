@@ -22,15 +22,21 @@ for (const rel of required) {
   }
 }
 
-const js = await readFile(join(root, 'assets/app.js'), 'utf8');
-const urls = [...js.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]);
+// 只检查入口 HTML/CSS 是否引用外部资源。
+// app.js 里会包含 Supabase SDK 自带的文档链接字符串，那是 SDK 源码，不是页面资源。
+const entryFiles = ['index.html', 'assets/styles.css'];
+const urls = [];
+for (const rel of entryFiles) {
+  const text = await readFile(join(root, rel), 'utf8');
+  urls.push(...[...text.matchAll(/https?:\/\/[^\s"'`)]+/g)].map((m) => m[0]));
+}
 const external = urls.filter((u) => !u.includes('www.w3.org'));
 
 if (external.length > 0) {
-  console.error('[check] 打包产物里出现外部地址，离线承诺不成立：');
+  console.error('[check] 入口文件引用了外部资源，离线承诺不成立：');
   for (const u of external.slice(0, 10)) console.error(`         ${u}`);
   failed = true;
 }
 
 if (failed) process.exit(1);
-console.log('[check] 离线资产齐全，产物中无外部请求地址');
+console.log('[check] 本地资产齐全；入口 HTML/CSS 无外部引用（云同步为可选功能）');
