@@ -317,7 +317,8 @@ export async function deleteAllCloudSessions(): Promise<void> {
   if (error) throw error;
 }
 
-export async function pullSessions(days = 7): Promise<SessionRecord[]> {  const sb = getClient();
+export async function pullSessions(days = 7): Promise<SessionRecord[]> {
+  const sb = getClient();
   if (!sb) return [];
   const user = await ensureUser();
   if (!user) return [];
