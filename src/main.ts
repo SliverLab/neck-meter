@@ -1,3 +1,5 @@
+import { buildCardData } from './card/data';
+import { renderCardSvg } from './card/svg';
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision';
 import { computeCalibration, median, type CalibrationResult } from './core/calibration';
 import { DEFAULT_POSTURE, PostureTracker, type PostureSnapshot } from './core/posture';
@@ -35,6 +37,11 @@ const deleteLastBtn = $<HTMLButtonElement>('#delete-last');
 const importHistoryBtn = $<HTMLButtonElement>('#import-history');
 const importFileInput = $<HTMLInputElement>('#import-file');
 const exportAllBtn = $<HTMLButtonElement>('#export-all');
+const generateCardBtn = $<HTMLButtonElement>('#generate-card');
+const cardModal = $<HTMLElement>('#card-modal');
+const cardPreview = $<HTMLElement>('#card-preview');
+const cardDownload = $<HTMLButtonElement>('#card-download');
+const cardClose = $<HTMLButtonElement>('#card-close');
 const reportEls = {
   computer: $<HTMLElement>('#r-computer'),
   writing: $<HTMLElement>('#r-writing'),
@@ -415,6 +422,36 @@ function exportAllSessions(): void {
   a.click();
   URL.revokeObjectURL(url);
   log(`已导出全部历史：${records.length} 条`);
+}
+
+let cardSvg = '';
+let cardDate = '';
+
+function openCardModal(): void {
+  const data = buildCardData(loadSessions(), todayKey());
+  cardDate = data.date;
+  cardSvg = renderCardSvg(data);
+  cardPreview.innerHTML = cardSvg.replace(/^<\?xml[^>]*>\s*/, '');
+  cardDownload.disabled = !data.hasToday;
+  cardModal.hidden = false;
+  cardClose.focus();
+  log(data.hasToday ? `已生成今日卡片：${data.date}` : '今天没有有效测量，无法生成卡片');
+}
+
+function closeCardModal(): void {
+  cardModal.hidden = true;
+}
+
+function downloadCard(): void {
+  if (!cardSvg) return;
+  const blob = new Blob([cardSvg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `neck-meter-card-${cardDate}.svg`;
+  a.click();
+  URL.revokeObjectURL(url);
+  log(`已下载今日卡片：${cardDate}.svg`);
 }
 
 function renderHistory(): void {
@@ -1775,6 +1812,15 @@ importFileInput.addEventListener('change', () => {
   });
 });
 exportAllBtn.addEventListener('click', exportAllSessions);
+generateCardBtn.addEventListener('click', openCardModal);
+cardDownload.addEventListener('click', downloadCard);
+cardClose.addEventListener('click', closeCardModal);
+cardModal.addEventListener('click', (event) => {
+  if (event.target === cardModal) closeCardModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !cardModal.hidden) closeCardModal();
+});
 
 printReportBtn.addEventListener('click', () => {
   window.print();

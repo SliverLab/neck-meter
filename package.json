@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && rollup -c && node scripts/copy-assets.mjs && node scripts/check-offline.mjs",
     "serve": "node scripts/serve.mjs",
     "dev": "npm run build && npm run serve",
-    "test": "node tests/angle.test.ts && node tests/smooth.test.ts && node tests/calibration.test.ts && node tests/posture.test.ts",
+    "test": "node tests/angle.test.ts && node tests/smooth.test.ts && node tests/calibration.test.ts && node tests/posture.test.ts && node tests/card-data.test.ts",
     "download:model": "node scripts/download-model.mjs"
   },
   "dependencies": {

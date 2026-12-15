@@ -104,6 +104,7 @@
             <button id="export-all" type="button">导出全部历史</button>
             <button id="delete-last" type="button">删除最近一次</button>
             <button id="clear-history" type="button">清空历史</button>
+            <button id="generate-card" type="button">生成今日卡片</button>
             <button id="print-report" type="button">打印 / 保存 PDF</button>
           </div>
         </div>
@@ -254,6 +255,17 @@
         </div>
       </div>
     </main>
+
+    <div class="card-modal" id="card-modal" hidden>
+      <div class="card-panel" role="dialog" aria-modal="true" aria-label="今日卡片">
+        <div class="card-preview" id="card-preview"></div>
+        <div class="card-actions">
+          <button id="card-download" type="button">下载 SVG</button>
+          <button id="card-close" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="./assets/app.js"></script>
   </body>
 </html>
