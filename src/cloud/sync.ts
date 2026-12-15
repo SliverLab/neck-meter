@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
-import type { SessionRecord } from '../storage/history';
+import { loadSessions, type SessionRecord } from '../storage/history';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
 
 let client: SupabaseClient | null = null;
@@ -121,6 +121,9 @@ export type PushSetting = {
   token: string;
   enabled: boolean;
   pushTime: string;
+  lastPushStatus: string | null;
+  lastPushError: string | null;
+  lastPushedAt: string | null;
 };
 
 export async function getPushSetting(): Promise<PushSetting | null> {
@@ -131,13 +134,21 @@ export async function getPushSetting(): Promise<PushSetting | null> {
 
   const { data, error } = await sb
     .from('push_settings')
-    .select('provider,token,enabled,push_time')
+    .select('provider,token,enabled,push_time,last_push_status,last_push_error,last_pushed_at')
     .eq('user_id', user.id)
     .maybeSingle();
 
   if (error) throw error;
   return data
-    ? { provider: data.provider, token: data.token, enabled: data.enabled, pushTime: data.push_time ?? '22:00' }
+    ? {
+        provider: data.provider,
+        token: data.token,
+        enabled: data.enabled,
+        pushTime: data.push_time ?? '22:00',
+        lastPushStatus: data.last_push_status ?? null,
+        lastPushError: data.last_push_error ?? null,
+        lastPushedAt: data.last_pushed_at ?? null,
+      }
     : null;
 }
 
@@ -174,34 +185,116 @@ export async function removePushToken(): Promise<void> {
   if (error) throw error;
 }
 
+export type PushReceipt = {
+  status?: string;
+  error?: string | null;
+  httpStatus?: number | null;
+  pushedAt?: string | null;
+};
+
+export async function sendTestPush(): Promise<void> {
+  const sb = getClient();
+  if (!sb) throw new Error('云端未配置');
+  await ensureUser();
+  const { error } = await sb.rpc('send_test_push');
+  if (error) throw error;
+}
+
+export async function getPushStatus(): Promise<PushReceipt | null> {
+  const sb = getClient();
+  if (!sb) return null;
+  await ensureUser();
+  const { data, error } = await sb.rpc('get_push_status');
+  if (error) throw error;
+  return (data as PushReceipt | null) ?? null;
+}
+
+const PENDING_KEY = 'neck.pendingSync';
+
+function readPending(): string[] {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writePending(ids: string[]): void {
+  localStorage.setItem(PENDING_KEY, JSON.stringify([...new Set(ids)].slice(-200)));
+}
+
+function addPending(id: string): void {
+  writePending([...readPending(), id]);
+}
+
+function removePending(id: string): void {
+  writePending(readPending().filter((item) => item !== id));
+}
+
+export function pendingCount(): number {
+  return readPending().length;
+}
+
+export async function flushPending(): Promise<{ ok: number; failed: number }> {
+  const ids = readPending();
+  if (ids.length === 0) return { ok: 0, failed: 0 };
+  const byId = new Map(loadSessions().map((record) => [record.id, record]));
+  let ok = 0;
+  let failed = 0;
+
+  for (const id of ids) {
+    const record = byId.get(id);
+    if (!record) {
+      removePending(id);
+      continue;
+    }
+    try {
+      await pushSession(record);
+      ok += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+
+  return { ok, failed };
+}
+
 export async function pushSession(record: SessionRecord): Promise<void> {
   const sb = getClient();
   if (!sb) return;
-  const user = await ensureUser();
-  if (!user) return;
+  try {
+    const user = await ensureUser();
+    if (!user) throw new Error('未登录');
 
-  const computer = record.modes.computer;
-  const writing = record.modes.writing;
+    const computer = record.modes.computer;
+    const writing = record.modes.writing;
 
-  const { error } = await sb.from('sessions').upsert(
-    {
-      id: record.id,
-      user_id: user.id,
-      date: record.date,
-      started_at: record.startedAt,
-      ended_at: record.endedAt,
-      ruleset_version: record.rulesetVersion,
-      computer_zero: record.computerZero,
-      writing_zero: record.writingZero,
-      computer_forward_s: Math.round(computer?.forwardSeconds ?? 0),
-      computer_measured_s: Math.round(computer?.measuredSeconds ?? 0),
-      writing_forward_s: Math.round(writing?.forwardSeconds ?? 0),
-      writing_measured_s: Math.round(writing?.measuredSeconds ?? 0),
-    },
-    { onConflict: 'user_id,id' },
-  );
+    const { error } = await sb.from('sessions').upsert(
+      {
+        id: record.id,
+        user_id: user.id,
+        date: record.date,
+        started_at: record.startedAt,
+        ended_at: record.endedAt,
+        ruleset_version: record.rulesetVersion,
+        computer_zero: record.computerZero,
+        writing_zero: record.writingZero,
+        computer_forward_s: Math.round(computer?.forwardSeconds ?? 0),
+        computer_measured_s: Math.round(computer?.measuredSeconds ?? 0),
+        writing_forward_s: Math.round(writing?.forwardSeconds ?? 0),
+        writing_measured_s: Math.round(writing?.measuredSeconds ?? 0),
+      },
+      { onConflict: 'user_id,id' },
+    );
 
-  if (error) throw error;
+    if (error) throw error;
+    removePending(record.id);
+  } catch (err) {
+    addPending(record.id);
+    throw err;
+  }
 }
 
 export async function deleteCloudSession(id: string): Promise<void> {
@@ -209,6 +302,7 @@ export async function deleteCloudSession(id: string): Promise<void> {
   if (!sb) return;
   const user = await ensureUser();
   if (!user) return;
+  removePending(id);
   const { error } = await sb.from('sessions').delete().eq('user_id', user.id).eq('id', id);
   if (error) throw error;
 }
@@ -218,6 +312,7 @@ export async function deleteAllCloudSessions(): Promise<void> {
   if (!sb) return;
   const user = await ensureUser();
   if (!user) return;
+  writePending([]);
   const { error } = await sb.from('sessions').delete().eq('user_id', user.id);
   if (error) throw error;
 }

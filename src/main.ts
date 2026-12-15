@@ -5,7 +5,7 @@ import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
 import { backupSessions, clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
-import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, getPushSetting, pullSessions, pushSession, removePushToken, savePushToken, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
+import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, flushPending, getPushSetting, getPushStatus, pendingCount, pullSessions, pushSession, removePushToken, savePushToken, sendTestPush, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
   const el = document.querySelector<T>(sel);
@@ -34,6 +34,7 @@ const clearHistoryBtn = $<HTMLButtonElement>('#clear-history');
 const deleteLastBtn = $<HTMLButtonElement>('#delete-last');
 const importHistoryBtn = $<HTMLButtonElement>('#import-history');
 const importFileInput = $<HTMLInputElement>('#import-file');
+const exportAllBtn = $<HTMLButtonElement>('#export-all');
 const reportEls = {
   computer: $<HTMLElement>('#r-computer'),
   writing: $<HTMLElement>('#r-writing'),
@@ -68,7 +69,9 @@ const pushTime = $<HTMLInputElement>('#push-time');
 const pushToggle = $<HTMLButtonElement>('#push-toggle');
 const pushError = $<HTMLElement>('#push-error');
 const pushSave = $<HTMLButtonElement>('#push-save');
+const pushTest = $<HTMLButtonElement>('#push-test');
 const pushRemove = $<HTMLButtonElement>('#push-remove');
+const pushReceipt = $<HTMLElement>('#push-receipt');
 const logEl = $<HTMLElement>('#log');
 
 const hud = {
@@ -330,6 +333,9 @@ function localDateKey(date: Date): string {
 }
 
 function recordFromExport(data: any): SessionRecord | null {
+  if (data && data.id && data.startedAt && data.endedAt && data.modes) {
+    return data as SessionRecord;
+  }
   if (!data || data.app !== 'neck-meter' || !data.modes) return null;
   const ended = data.exportedAt ? new Date(data.exportedAt) : new Date();
   if (Number.isNaN(ended.getTime())) return null;
@@ -362,16 +368,21 @@ function recordFromExport(data: any): SessionRecord | null {
   };
 }
 
-async function importExportFiles(files: FileList | null): Promise<void> {
-  if (!files || files.length === 0) return;
+async function importExportFiles(files: FileList | null): Promise<void> {  if (!files || files.length === 0) return;
   const imported: SessionRecord[] = [];
 
   for (const file of Array.from(files)) {
     try {
       const data = JSON.parse(await file.text());
-      const record = recordFromExport(data);
-      if (record) imported.push(record);
-      else log(`跳过 ${file.name}：不是有效导出`);
+      if (Array.isArray(data)) {
+        const records = data.map(recordFromExport).filter((item): item is SessionRecord => item !== null);
+        imported.push(...records);
+        log(`${file.name}：读取 ${records.length} 条`);
+      } else {
+        const record = recordFromExport(data);
+        if (record) imported.push(record);
+        else log(`跳过 ${file.name}：不是有效导出`);
+      }
     } catch (err) {
       log(`导入 ${file.name} 失败：${err instanceof Error ? err.message : String(err)}`);
     }
@@ -389,6 +400,22 @@ async function importExportFiles(files: FileList | null): Promise<void> {
   log(`已导入 ${imported.length} 条会话，合并后 ${merged.length} 条`);
 }
 
+
+function exportAllSessions(): void {
+  const records = loadSessions();
+  if (records.length === 0) {
+    log('没有历史可导出');
+    return;
+  }
+  const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `neck-meter-history-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  log(`已导出全部历史：${records.length} 条`);
+}
 
 function renderHistory(): void {
   const records = countableSessions(loadSessions());
@@ -554,6 +581,45 @@ function renderAuthView(): void {
     pushError.textContent = '';
     pushToken.value = '';
     pushTime.value = '22:00';
+    renderPushReceipt(null, null, null);
+  }
+}
+
+function renderPushReceipt(
+  status: string | null | undefined,
+  error: string | null | undefined,
+  pushedAt: string | null | undefined,
+): void {
+  if (!status) {
+    pushReceipt.textContent = '';
+    return;
+  }
+  const time = pushedAt ? new Date(pushedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (status === 'success') {
+    pushReceipt.textContent = `上次推送：成功${time ? ` · ${time}` : ''}`;
+  } else if (status === 'failed') {
+    const detail = error ? ` · ${error.slice(0, 80)}` : '';
+    pushReceipt.textContent = `上次推送：失败${detail}`;
+  } else if (status === 'pending') {
+    pushReceipt.textContent = '上次推送：发送中…';
+  } else if (status === 'skipped') {
+    pushReceipt.textContent = '上次推送：今天没有记录';
+  } else {
+    pushReceipt.textContent = `上次推送：${status}`;
+  }
+}
+
+async function pollPushReceipt(): Promise<void> {
+  for (let i = 0; i < 8; i += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    try {
+      const receipt = await getPushStatus();
+      if (!receipt) return;
+      renderPushReceipt(receipt.status, receipt.error, receipt.pushedAt);
+      if (receipt.status && receipt.status !== 'pending') return;
+    } catch {
+      return;
+    }
   }
 }
 
@@ -566,12 +632,14 @@ async function refreshPushSetting(): Promise<void> {
       pushRemove.hidden = false;
       pushToken.value = setting.token;
       pushTime.value = setting.pushTime;
+      renderPushReceipt(setting.lastPushStatus, setting.lastPushError, setting.lastPushedAt);
     } else {
       pushStatus.textContent = '未绑定';
       pushStatus.dataset.bound = 'false';
       pushRemove.hidden = true;
       pushToken.value = '';
       pushTime.value = '22:00';
+      renderPushReceipt(null, null, null);
     }
   } catch (err) {
     pushStatus.textContent = `读取失败：${err instanceof Error ? err.message : String(err)}`;
@@ -667,6 +735,26 @@ async function syncFromCloud(): Promise<void> {
   } catch (err) {
     setSyncStatus('离线', 'error');
     log(`云端拉取失败：${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function retryPending(): Promise<void> {
+  const count = pendingCount();
+  if (count === 0) return;
+  setSyncStatus('同步中', 'syncing');
+  log(`补传 ${count} 条待同步会话…`);
+  try {
+    const result = await flushPending();
+    if (result.failed > 0) {
+      setSyncStatus(`离线 · ${pendingCount()} 待传`, 'error');
+      log(`补传：成功 ${result.ok} 条，仍待同步 ${pendingCount()} 条`);
+    } else {
+      setSyncStatus('已同步', 'synced');
+      log(`补传完成：${result.ok} 条`);
+    }
+  } catch (err) {
+    setSyncStatus('离线', 'error');
+    log(`补传失败：${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
@@ -1184,8 +1272,8 @@ function stop(): void {
         log('云端已保存本次会话');
       })
       .catch((err) => {
-        setSyncStatus('离线', 'error');
-        log(`云端保存失败：${err.message}`);
+        setSyncStatus(`离线 · ${pendingCount()} 待传`, 'error');
+        log(`云端保存失败，已加入待同步：${err.message}`);
       });
   }
   setState('已暂停 · 点「继续」接着测', 'idle');
@@ -1617,6 +1705,21 @@ pushToggle.addEventListener('click', () => {
   pushToggle.textContent = show ? '隐藏' : '显示';
 });
 
+pushTest.addEventListener('click', async () => {
+  pushError.textContent = '';
+  pushTest.disabled = true;
+  try {
+    await sendTestPush();
+    pushReceipt.textContent = '上次推送：发送中…';
+    log('测试推送已提交，等待 Server酱 回执…');
+    await pollPushReceipt();
+  } catch (err) {
+    pushError.textContent = err instanceof Error ? err.message : String(err);
+  } finally {
+    pushTest.disabled = false;
+  }
+});
+
 pushSave.addEventListener('click', async () => {
   pushError.textContent = '';
   pushSave.disabled = true;
@@ -1647,12 +1750,12 @@ pushRemove.addEventListener('click', async () => {
 });
 
 syncStatusEl.addEventListener('click', () => {
-  void syncFromCloud();
+  void syncFromCloud().finally(() => void retryPending());
 });
 syncStatusEl.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    void syncFromCloud();
+    void syncFromCloud().finally(() => void retryPending());
   }
 });
 authModal.addEventListener('click', (event) => {
@@ -1671,6 +1774,7 @@ importFileInput.addEventListener('change', () => {
     importFileInput.value = '';
   });
 });
+exportAllBtn.addEventListener('click', exportAllSessions);
 
 printReportBtn.addEventListener('click', () => {
   window.print();
@@ -1802,12 +1906,20 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+window.addEventListener('online', () => {
+  log('网络恢复，尝试补传…');
+  void retryPending();
+});
+
 stage.classList.toggle('mirrored', mirrorBox.checked);
 setState('等待开始', 'idle');
 renderHistory();
 renderReport();
 renderAccount();
-void syncFromCloud().finally(renderAccount);
+void syncFromCloud().finally(() => {
+  renderAccount();
+  void retryPending();
+});
 if (location.hash === '#login') openAuth('login');
 
 

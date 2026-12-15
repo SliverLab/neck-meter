@@ -101,6 +101,7 @@
           <div class="report-actions">
             <button id="import-history" type="button">导入 JSON</button>
             <input id="import-file" type="file" accept="application/json,.json" multiple hidden />
+            <button id="export-all" type="button">导出全部历史</button>
             <button id="delete-last" type="button">删除最近一次</button>
             <button id="clear-history" type="button">清空历史</button>
             <button id="print-report" type="button">打印 / 保存 PDF</button>
@@ -226,6 +227,7 @@
                 <p class="auth-eyebrow">DAILY PUSH / 微信</p>
                 <p class="auth-hint">绑定 Server酱 SendKey 后，每天按你选的时间推送今天的结果。绑定一次即可。</p>
                 <p class="push-status" id="push-status">未绑定</p>
+                <p class="push-status" id="push-receipt"></p>
                 <label class="auth-field">
                   推送时间
                   <input id="push-time" type="time" value="22:00" />
@@ -240,6 +242,7 @@
                 <p class="auth-error" id="push-error"></p>
                 <div class="push-actions">
                   <button class="auth-upload" id="push-save" type="button">保存并绑定</button>
+                  <button class="auth-upload" id="push-test" type="button">发送测试</button>
                   <button class="auth-upload" id="push-remove" type="button" hidden>解除绑定</button>
                 </div>
               </div>

@@ -9,13 +9,21 @@ create table if not exists public.push_settings (
   enabled boolean not null default true,
   push_time text not null default '22:00',
   last_sent_date text,
+  last_request_id bigint,
+  last_push_status text,
+  last_push_error text,
+  last_pushed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 alter table public.push_settings
   add column if not exists push_time text not null default '22:00',
-  add column if not exists last_sent_date text;
+  add column if not exists last_sent_date text,
+  add column if not exists last_request_id bigint,
+  add column if not exists last_push_status text,
+  add column if not exists last_push_error text,
+  add column if not exists last_pushed_at timestamptz;
 
 alter table public.push_settings enable row level security;
 
