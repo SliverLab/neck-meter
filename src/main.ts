@@ -1903,7 +1903,7 @@ exportBtn.addEventListener('click', () => {
       : null;
   const payload = {
     app: 'neck-meter',
-    stage: 'spike-0',
+    stage: 'trend-v4',
     rulesetVersion: 'v4-modes',
     camera: debug.camera.textContent,
     exportedAt: new Date().toISOString(),
@@ -1938,7 +1938,7 @@ exportBtn.addEventListener('click', () => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `neck-spike-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+  a.download = `neck-meter-diagnostic-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
   a.click();
   URL.revokeObjectURL(url);
   log(`已导出 ${samples.length} 个采样点`);
