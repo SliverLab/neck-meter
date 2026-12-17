@@ -6,7 +6,7 @@ import { DEFAULT_POSTURE, PostureTracker, type PostureSnapshot } from './core/po
 import { neckAngle } from './pose/angle';
 import { createPoseEngine, type PoseEngine } from './pose/engine';
 import { Ema, RollingSigma } from './signal/smooth';
-import { backupSessions, clearSessions, dailyTotals, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
+import { backupSessions, clearSessions, deleteSession, latestSession, loadSessions, mergeSessions, modeIsValid, restoreSessions, saveSession, saveSessions, todayKey, type SessionRecord } from './storage/history';
 import { cloudEnabled, cachedUser, deleteAllCloudSessions, deleteCloudSession, displayName, flushPending, getPushSetting, getPushStatus, pendingCount, pullSessions, pushSession, removePushToken, savePushToken, sendTestPush, signInWithUsername, signOutUser, signUpWithUsername } from './cloud/sync';
 
 const $ = <T extends HTMLElement>(sel: string): T => {
@@ -52,6 +52,10 @@ const reportEls = {
   chartComputer: $<HTMLElement>('#r-chart-computer'),
   chartWriting: $<HTMLElement>('#r-chart-writing'),
 };
+const historyPageEl = $<HTMLElement>('#history-page');
+const historyNewer = $<HTMLButtonElement>('#history-newer');
+const historyOlder = $<HTMLButtonElement>('#history-older');
+let historyPage = 0;
 const syncStatusEl = $<HTMLElement>('#sync-status');
 const accountNameEl = $<HTMLElement>('#account-name');
 const accountBtn = $<HTMLButtonElement>('#account-btn');
@@ -456,12 +460,11 @@ function downloadCard(): void {
 
 function renderHistory(): void {
   const records = countableSessions(loadSessions());
-  const days = dailyTotals(records, 7);
-  const active = days.filter((d) => d.measuredSeconds > 1);
-  if (active.length === 0) {
+  if (records.length === 0) {
     historyEl.textContent = '历史：暂无记录';
     return;
   }
+  const dayCount = new Set(records.map((r) => r.date)).size;
   const todayRecords = records.filter((r) => r.date === todayKey());
   const sum = (pick: (r: SessionRecord) => number) => todayRecords.reduce((s, r) => s + pick(r), 0);
   const cF = sum((r) => r.modes.computer?.forwardSeconds ?? 0);
@@ -469,7 +472,7 @@ function renderHistory(): void {
   const wF = sum((r) => r.modes.writing?.forwardSeconds ?? 0);
   const wM = sum((r) => r.modes.writing?.measuredSeconds ?? 0);
   const pct = (f: number, m: number) => (m > 1 ? `${((f / m) * 100).toFixed(1)}%` : '--');
-  historyEl.textContent = `今日 电脑 ${pct(cF, cM)} · 写字 ${pct(wF, wM)} · 近 7 天有记录 ${active.length} 天`;
+  historyEl.textContent = `今日 电脑 ${pct(cF, cM)} · 写字 ${pct(wF, wM)} · 共 ${dayCount} 个有记录日`;
 }
 
 function persistSession(): void {
@@ -477,19 +480,6 @@ function persistSession(): void {
   saveSession(currentRecord());
   renderHistory();
   renderReport();
-}
-
-function lastNDates(n: number): string[] {  const out: string[] = [];
-  const base = new Date();
-  base.setHours(12, 0, 0, 0);
-  for (let i = n - 1; i >= 0; i -= 1) {
-    const d = new Date(base);
-    d.setDate(base.getDate() - i);
-    out.push(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-    );
-  }
-  return out;
 }
 
 function renderReport(): void {
@@ -515,21 +505,20 @@ function renderReport(): void {
   };
   reportEls.modes.innerHTML = modeLine('电脑', trackers.computer) + modeLine('写字', trackers.writing);
 
-  const dates = lastNDates(7);
+  type DayAgg = { cF: number; cM: number; wF: number; wM: number; count: number };
+  const allAgg = new Map<string, DayAgg>();
   const sessions = loadSessions();
-  let excluded = 0;
-  const agg = new Map(
-    dates.map((date) => [date, { cF: 0, cM: 0, wF: 0, wM: 0, count: 0 }]),
-  );
+  let todayExcluded = 0;
+  const today = todayKey();
+
   for (const s of sessions) {
-    const a = agg.get(s.date);
-    if (!a) continue;
     const cOk = modeIsValid(s, 'computer');
     const wOk = modeIsValid(s, 'writing');
     if (!cOk && !wOk) {
-      excluded += 1;
+      if (s.date === today) todayExcluded += 1;
       continue;
     }
+    const a = allAgg.get(s.date) ?? { cF: 0, cM: 0, wF: 0, wM: 0, count: 0 };
     a.count += 1;
     if (cOk) {
       a.cF += s.modes.computer?.forwardSeconds ?? 0;
@@ -539,24 +528,36 @@ function renderReport(): void {
       a.wF += s.modes.writing?.forwardSeconds ?? 0;
       a.wM += s.modes.writing?.measuredSeconds ?? 0;
     }
+    allAgg.set(s.date, a);
   }
 
-  const today = agg.get(todayKey());
-  if (today && today.cM + today.wM > 1) {
+  // 只按有记录的日期分页，空白天不占位置；第 1 页是最新的 7 个有记录日。
+  const allDates = [...allAgg.keys()].sort((a, b) => b.localeCompare(a));
+  const pageSize = 7;
+  const totalPages = Math.max(1, Math.ceil(allDates.length / pageSize));
+  historyPage = Math.max(0, Math.min(historyPage, totalPages - 1));
+  const dates = allDates.slice(historyPage * pageSize, (historyPage + 1) * pageSize).reverse();
+
+  historyPageEl.textContent = allDates.length > 0 ? `第 ${historyPage + 1} / ${totalPages} 页` : '第 0 / 0 页';
+  historyNewer.disabled = allDates.length === 0 || historyPage === 0;
+  historyOlder.disabled = allDates.length === 0 || historyPage >= totalPages - 1;
+
+  const todayAgg = allAgg.get(today);
+  if (todayAgg && todayAgg.cM + todayAgg.wM > 1) {
     const p = (f: number, m: number) => (m > 1 ? `${((f / m) * 100).toFixed(1)}%` : '--');
-    const excludedText = excluded > 0 ? ` · 已排除 ${excluded} 次测试/无效` : '';
+    const excludedText = todayExcluded > 0 ? ` · 已排除 ${todayExcluded} 次测试/无效` : '';
     reportEls.today.textContent =
-      `今日 · 电脑 ${mmss(today.cF)} / ${p(today.cF, today.cM)}` +
-      ` · 写字 ${mmss(today.wF)} / ${p(today.wF, today.wM)}` +
-      ` · ${today.count} 次会话${excludedText}`;
+      `今日 · 电脑 ${mmss(todayAgg.cF)} / ${p(todayAgg.cF, todayAgg.cM)}` +
+      ` · 写字 ${mmss(todayAgg.wF)} / ${p(todayAgg.wF, todayAgg.wM)}` +
+      ` · ${todayAgg.count} 次会话${excludedText}`;
   } else {
     reportEls.today.textContent = '今日：暂无数据';
   }
 
-  const renderTrend = (el: HTMLElement, pick: (a: { cF: number; cM: number; wF: number; wM: number }) => number | null, cls: string) => {
-    const vals = dates.map((date) => pick(agg.get(date)!));
+  const renderTrend = (el: HTMLElement, pick: (a: DayAgg) => number | null, cls: string) => {
+    const vals = dates.map((date) => pick(allAgg.get(date)!));
     if (vals.every((v) => v == null)) {
-      el.innerHTML = '<p class="report-empty">近 7 天暂无数据</p>';
+      el.innerHTML = `<p class="report-empty">${allDates.length > 0 ? '本页暂无数据' : '暂无历史记录'}</p>`;
       return;
     }
     const max = Math.max(10, ...vals.filter((v): v is number => v != null));
@@ -1812,6 +1813,16 @@ importFileInput.addEventListener('change', () => {
   });
 });
 exportAllBtn.addEventListener('click', exportAllSessions);
+historyNewer.addEventListener('click', () => {
+  if (historyPage > 0) {
+    historyPage -= 1;
+    renderReport();
+  }
+});
+historyOlder.addEventListener('click', () => {
+  historyPage += 1;
+  renderReport();
+});
 generateCardBtn.addEventListener('click', openCardModal);
 cardDownload.addEventListener('click', downloadCard);
 cardClose.addEventListener('click', closeCardModal);

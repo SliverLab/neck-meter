@@ -118,17 +118,31 @@
 
         <div class="report-modes" id="r-modes"></div>
         <div class="report-today" id="r-today"></div>
+
+        <div class="history-bar">
+          <div>
+            <p class="trend-title">HISTORY</p>
+            <h3 class="history-title">历史记录</h3>
+            <p class="history-meta" id="history-meta">按有记录日分页，空白天不补</p>
+          </div>
+          <div class="history-pager">
+            <button id="history-newer" type="button">较新</button>
+            <span id="history-page">第 1 / 1 页</span>
+            <button id="history-older" type="button">较早</button>
+          </div>
+        </div>
+
         <div class="report-trends">
           <div class="trend">
-            <p class="trend-title">电脑 · 近 7 天</p>
+            <p class="trend-title">电脑 · 历史记录</p>
             <div class="report-chart" id="r-chart-computer"></div>
           </div>
           <div class="trend">
-            <p class="trend-title">写字 · 近 7 天</p>
+            <p class="trend-title">写字 · 历史记录</p>
             <div class="report-chart" id="r-chart-writing"></div>
           </div>
         </div>
-        <p class="report-note">两张图各自独立缩放，不要横向比较高度 · 占比 = 超过个人零点 +0.12 的累计时间 ÷ 有效测量时间</p>
+        <p class="report-note">每页最多 7 个有记录日，空白天不补 · 两张图各自独立缩放，不要横向比较高度 · 占比 = 超过个人零点 +0.12 的累计时间 ÷ 有效测量时间</p>
       </section>
 
       <section class="actions">
